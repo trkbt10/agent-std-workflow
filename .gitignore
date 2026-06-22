@@ -1,0 +1,17 @@
+# `source/` is the canonical product repository, recorded here as a submodule (see .gitmodules).
+# The orchestrator pins *which commit* of it via the gitlink, and includes it in indexion's audit scope.
+#
+# `worktrees/` holds throwaway worktrees of source. Not version-controlled (indexion honors this ignore too).
+/worktrees/
+
+.DS_Store
+node_modules/
+
+# For the case where a user-global gitignore excludes `.claude/`,
+# re-include the project's skills / workflows (parent → child order).
+!.claude/
+!.claude/skills/
+!.claude/skills/**
+!.claude/workflows/
+!.claude/workflows/**
+!CLAUDE.md

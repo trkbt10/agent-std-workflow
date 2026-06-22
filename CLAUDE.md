@@ -1,0 +1,239 @@
+# Project Policy and Working Method
+
+**Orchestration repository.** This file defines the **placement rules** and the
+**working flow**. Read it before you write any code.
+
+## Directory layout
+
+```
+workspace/                  ← the orchestration repository (this .git)
+├── CLAUDE.md                ← this file: policy and method (canonical)
+├── README.md                ← English overview + quick start
+├── Makefile                 ← the front door of the flow (run `make` for the target list)
+├── scripts/                 ← helpers for the worktree flow (wt-*.sh) and the verification fixture
+├── requirements/            ← ★ requirement specs as the final goal (forward-looking contracts)
+│   └── RNN-<summary>.md      ← one requirement per file; track its status here
+├── docs/                    ← ★ settled documentation (formal docs for shipped features)
+│   └── <feature>/...         ← present-tense feature docs "promoted" from reports
+├── reports/                 ← PoCs and investigation reports (deliverables / not-yet-settled inquiry)
+│   └── <reportName>/...      ← reportName reads as the "purpose"
+├── source/                  ← ★ the canonical product repository (git submodule)
+└── worktrees/               ← ★ isolated working space (git worktrees cut from source)
+```
+
+`source/` is a **git submodule** (see `.gitmodules`). The orchestrator records
+*which commit* of it as a gitlink. When a land advances `source/main`, update the
+gitlink with `make submodule-sync`.
+`worktrees/` holds throwaway worktrees of source and is excluded via
+`.gitignore`. What is version-controlled here is the policy, the method, the
+scripts, the settled docs under `docs/`, the deliverables under `reports/`, and
+the source gitlink.
+
+## Roles
+
+| Place           | Role                                                                       |
+| --------------- | -------------------------------------------------------------------------- |
+| `source/`       | The **canonical** product (Bun monorepo / web + api + core). `main` is the release-bound history. |
+| `worktrees/`    | The **isolated working space**, one worktree per feature. Cut a branch from `source` and work there. |
+| `requirements/` | The **final contract**. Declares what the product as a whole must satisfy, one requirement per file, and tracks its status (unknown / not-started / partial / shipped). Forward-looking. |
+| `reports/`      | The **deliverables** of PoCs, measurements, and investigations (not-yet-settled inquiry). Produced inside a worktree. |
+| `docs/`         | **Settled documentation**. The formal docs of shipped features (promoted from `reports/`). |
+
+`requirements/` and `reports/` / `docs/` differ in *tense*:
+`requirements/` is the **future (the final goal)**, `reports/` is the
+**present investigation**, `docs/` is the **currently shipped feature**. Work
+flows requirement → individual PoC (reports) → ship (docs), and at each stage you
+update the status field of `requirements/RNN-*.md`.
+
+## Working flow (worktree → cherry-pick)
+
+Always do feature work and verification in an isolated worktree cut from
+`source`, and take only the settled result into `source/main` by **cherry-pick**.
+By never touching `main` directly, the canonical history stays clean.
+
+The entry point for every operation is the **Makefile** (`scripts/wt-*.sh` are its
+implementation). Just `make` prints the list. Operate through `make`, not by
+calling the scripts directly.
+
+```bash
+# 1) Cut a feature-branch worktree from source/main (isolated in worktrees/<branch>)
+make wt-new b=feat/<purpose>
+
+# 2) Work and commit in the isolated space
+cd worktrees/feat/<purpose>
+#   …implement & test… (pass lint / typecheck / test)
+git add -A && git commit -m "feat: …"
+
+# 3) Take the commits into source/main by cherry-pick (land)
+cd ../..                       # back to the orchestrator root
+make wt-land b=feat/<purpose>
+
+# 4) Tear down the isolated space (deletes the branch by default; keep=1 to retain)
+make wt-remove b=feat/<purpose>
+
+# 5) Record source's advanced HEAD into the orchestrator too
+make submodule-sync
+
+# Helpers
+make wt-list                   # list the worktrees
+make ci                        # typecheck + lint + test + build in source
+make dev                       # bring up the whole stack on the portless proxy (:3024)
+make fixture                   # bootstrap a disposable verification sandbox (for verify-before-land)
+```
+
+`make wt-land` cherry-picks the `main..<branch>` range onto `source/main`. On a
+conflict, resolve inside `source/` and resume with
+`git -C source cherry-pick --continue`.
+
+### Why cherry-pick (not merge)
+
+A worktree is a place for experiment and verification; if its trial-and-error
+commits flowed straight into the canon, the history would turn muddy. By picking
+only the settled changes onto `main`, `source/main` stays a **readable history**.
+The worktree-side branch may be discarded after the land (it is a disposable
+isolated space).
+
+## Where reports go, and promotion to docs
+
+Collect a PoC and its report under `reports/<reportName>/`. Name `reportName`
+after the **purpose** of the inquiry (e.g. `reports/microfrontends-proxy-validation/`).
+Keep the PoC code and the findings (`README.md` etc.) in the same directory;
+build it inside a worktree and settle it here once complete.
+
+`reports/` is the place for **not-yet-settled inquiry**. Once an inquiry is taken
+into `source/main` and has shipped, **promote** its result to `docs/`: rewrite it
+from the past-tense PoC investigation voice (e.g. "Next: …") into present-tense
+**settled documentation** (what the shipped feature does, and where), and align
+the references to the current `source/` layout. Do not leave shipped features
+sitting in `reports/` forever (neglect breeds documentation drift). Keep auditing
+the `docs/` documentation against `source/` as the source of truth.
+
+## The product
+
+`source/` is a Bun monorepo. For details see `source/README.md` /
+`source/AGENTS.md`. The essentials:
+
+- `packages/core` … shared contracts: domain / dto / `apiPaths` (the single
+  source of truth for the API) and a mirror of the robot-side status server
+  contract. Zero runtime dependencies.
+- `packages/api`  … the backend: Hono on Bun + Kysely + PostgreSQL +
+  better-auth. The dashboard API, an HTTP reverse proxy, and a WS gateway.
+- `packages/web`  … the frontend: React 19 + Vite SPA (PWA), driven by React
+  Router loaders, TanStack Table.
+- `make dev` brings up web/api together behind the **Vercel Microfrontends**
+  portless proxy (<http://localhost:3024>), split by path. Ports are derived
+  deterministically from `microfrontends.jsonc` (no hardcoding; check with
+  `make ports`).
+- The package manager is Bun (`packageManager: bun@1.3.11`).
+- Naming rule: grab-bag names with unclear responsibility — `shared` / `common`
+  / `helper` / `util` — are designed to be forbidden by ESLint. Name a module
+  after its responsibility.
+- "No magic" policy: read env only at the app entry point; libraries require
+  explicit arguments. Barrel imports are forbidden.
+
+## Skills (this procedure is captured as skills)
+
+The workflow is hardened into skills under `.claude/skills/`. Claude Code
+references them automatically.
+
+- `orient-before-edit` … before a non-trivial change to `source/`, learn the
+  owner / the files to read first / the locations not to edit, then apply the
+  change via worktree → cherry-pick. **`reports/` is included in the orient
+  scope as well** (prior inquiries and problem tickets surface as
+  knowledge_sources).
+- `isolate-and-integrate` … the procedure and guardrails for taking a change to
+  `source/` (feature, fix, or refactor) through worktree → cherry-pick. **If a
+  pre-existing, unrelated inconsistency surfaces while running the gate, split
+  it into a separate worktree.**
+- `fix-as-poc` … fixes too (bug fixes, dependency drift, leftover renames) start
+  by raising a problem ticket in `reports/<purpose>/README.md` (observation +
+  cause + hypothesis + acceptance criteria + scope boundary), proving red→green
+  in a worktree, and only then cherry-picking. Includes the chaining discipline
+  that keeps **1 PoC = 1 purpose**.
+- `capture-report` … the convention for collecting PoCs and findings under
+  `reports/<purpose>/`.
+- `requirement-status` … survey and update the multi-axis status of
+  `requirements/RNN-*.md` against the current `source/` and `reports/`.
+- `verify-before-land` … prove the change is **interpretable and actually works
+  at the consumer side** before landing: extract the deliverable's surface
+  deterministically from source, hand it to blind multi-persona agents, judge
+  against pre-written ground truth, and block on FAIL. This is the procedure
+  behind the iron rule "verified at the consumer side" below.
+
+(A skill body describes only the general *operation*; repo-specific commands and
+paths like the ones above live here in CLAUDE.md.)
+
+### Workflows (the orchestration foundation)
+
+`.claude/workflows/` holds reusable multi-agent orchestration scripts run by the
+**Workflow** tool. They are parameterized skeletons, not turnkey runs — adapt the
+feature list (via `args`) and the prompts to the task at hand. Every agent the
+workflow spawns must still obey this document's worktree → cherry-pick discipline
+and the iron rules below.
+
+- `feature-development.js` … the **investigate → implement → verify** pipeline.
+  Investigate each feature area in parallel (read-only over `source/`), implement
+  each in its own worktree, then verify against the full gate **including
+  consumer-side integration**. This is the generalized backbone; specialize it
+  per purpose.
+
+### How to invoke orient concretely
+
+```bash
+indexion agent orient \
+  --quiet --limit 8 --format json \
+  --task "<failing command output, or the behavior you want to change, in 1–3 sentences>" \
+  --output /tmp/orient.json \
+  reports source
+```
+
+- Passing `reports source` as **two parallel arguments** is the key. The
+  `reports/<purpose>/README.md` files then surface in the `knowledge_sources`
+  section.
+- Put "command + output + what you want to know" into `--task`. Relevant reports
+  are pulled by vector match against this string.
+- The resulting `likely_owners` is a ranking. Do not blindly trust rank 1; read
+  it together with `required_preflight` and settle the domain owner inside
+  `source/` yourself.
+- After orienting, write the problem ticket into `reports/<purpose>/README.md`
+  and quote the orient output in its diagnosis section (as evidence).
+
+## Verifying with a fixture
+
+`make fixture` bootstraps a **disposable, deterministic verification sandbox** so
+the visual layer of `verify-before-land` has a real, running product to look at.
+The orchestrator owns the *entry point*; the product owns the *implementation*
+(`scripts/fixture.sh` delegates into `source`). A fixture must be deterministic
+(same data every run), disposable (rebuilt from scratch, never hand-edited), and
+populate the exact states the verification needs. See `scripts/fixture.sh`.
+
+## Iron rules
+
+- Never edit `source/main` directly. Always go through a worktree (except the
+  initial foundation commit).
+- When changing a value or constant, decide by tracing **why that value** all the
+  way to its purpose (do not jump to conclusions).
+- Do not wrap things up "simply" and defer the problem; solve it correctly. The
+  isolated space exists so you can chase correctness without fearing trials.
+- Pass the gate (typecheck / lint / test / build) **before committing**, lint
+  warnings included. Make `make ci` the origin of trust.
+- **Every fix goes through a PoC too** (`fix-as-poc` skill). Bugs, dependency
+  drift, leftover renames — raise a problem ticket in
+  `reports/<purpose>/README.md` first, prove red→green in a worktree, then
+  cherry-pick. Make no exception for "a light fix straight onto main" (only the
+  truly self-evident one-line typo is excepted, as stated in the skill).
+- **1 worktree = 1 purpose.** If another pre-existing problem surfaces during the
+  gate, do not widen the task — split it into a separate worktree + separate
+  report. Chain them by cross-referencing the reports.
+- **The moment you write "I'll proceed in a separate PoC" or "next action," it is
+  unfinished.** The unit of this PoC *includes* that "separate PoC." Even if the
+  library alone is green, the correctness of the library is not proven until it
+  passes where it is **actually consumed and runs** at the consumer side
+  (dashboard / status_server_webui etc.) — the published API, the alias / token
+  resolution, layout breakage on the real screen can each go red only at the
+  consumer. Writing "honestly, next time as a separate PoC" and stopping merely
+  ships the problem into the future and violates `fix-as-poc`'s "solve correctly"
+  principle. The unit you carve is the worktree boundary, **not the proof
+  boundary**. The PoC is green only once consumer-side integration passes; report
+  it as red until then. (`verify-before-land` is the procedure that makes this
+  concrete.)
