@@ -2,8 +2,9 @@
 # Bootstrap a disposable, deterministic verification sandbox.
 #
 # The orchestrator owns the ENTRY POINT and the CONTRACT; the product owns the
-# IMPLEMENTATION. This script delegates to a `fixture` script defined at the root
-# of source/ (the Bun monorepo), passing the sandbox directory as the first arg.
+# IMPLEMENTATION. This script delegates to a `fixture` target that source/
+# defines, passing the sandbox directory via the DIR variable. source/ maps that
+# target onto its own toolchain.
 #
 # A fixture must be:
 #   - deterministic  — the same data every run (no clocks, no random ids);
@@ -19,38 +20,37 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FIXTURE="${1:-/tmp/std-workspace-fixture}"
 
-if [[ ! -f "$ROOT/source/package.json" ]]; then
+# source/ is "populated" once the submodule has any content checked out.
+if [[ ! -d "$ROOT/source" || -z "$(ls -A "$ROOT/source" 2>/dev/null)" ]]; then
   cat >&2 <<EOF
 source/ is not populated yet. Add the product first:
 
   git submodule add <product-repo-url> source
   make install
 
-Then define a deterministic 'fixture' script at the root of source/ (see the
-contract at the top of scripts/fixture.sh) and re-run 'make fixture'.
+Then define a deterministic 'fixture' target in source/ (see the contract at the
+top of scripts/fixture.sh) and re-run 'make fixture'.
 EOF
   exit 2
 fi
 
-has_fixture="$(cd "$ROOT/source" && bun -e 'const p=require("./package.json");process.stdout.write(p.scripts&&p.scripts.fixture?"1":"")' 2>/dev/null || true)"
+# The product owns the fixture implementation; the orchestrator only delegates.
+# Contract: source/ exposes a `fixture` make target that rebuilds the sandbox at
+# the directory passed as DIR. source/'s Makefile maps it onto its toolchain.
+MAKE_BIN="${MAKE:-make}"
 
-if [[ "$has_fixture" == "1" ]]; then
-  echo "Bootstrapping fixture at $FIXTURE (delegating to source/ 'fixture' script)…"
-  exec bun run --cwd "$ROOT/source" fixture "$FIXTURE"
+if "$MAKE_BIN" -C "$ROOT/source" -n fixture >/dev/null 2>&1; then
+  echo "Bootstrapping fixture at $FIXTURE (delegating to source/ 'fixture' target)…"
+  exec "$MAKE_BIN" -C "$ROOT/source" fixture DIR="$FIXTURE"
 fi
 
 cat >&2 <<EOF
-No 'fixture' script found in source/package.json.
+No 'fixture' target found in source/.
 
-Define one so the product owns what its sandbox is. It should accept the sandbox
-directory as \$1, rebuild it from scratch, and seed every state the
-verify-before-land skill needs. For this product (web + api + core) that usually
-means: a seeded database, a known set of dashboard rows, and an explicit empty
-state and error state.
-
-  // source/package.json
-  "scripts": { "fixture": "bun run scripts/seed-fixture.ts" }
-
-Then re-run 'make fixture'.
+Define one so the product owns what its sandbox is: a 'fixture' target in
+source/Makefile (or whatever source/ uses) that reads the sandbox directory from
+the DIR variable, rebuilds it from scratch, and seeds every state the
+verify-before-land skill needs — including the empty/zero and error states, not
+only the happy path. Then re-run 'make fixture'.
 EOF
 exit 2

@@ -12,8 +12,7 @@ b ?=
 
 .PHONY: help wt-new wt-land wt-remove wt-list \
         install build typecheck lint test ci \
-        dev dev-web dev-api dev-proxy ports \
-        fixture dev-fixture \
+        dev fixture dev-fixture \
         submodule-sync
 
 help: ## Show this help
@@ -39,35 +38,26 @@ wt-list: ## List the worktrees registered on source/
 
 # --- Product (delegates into source/) ---------------------------------------
 #
-# The product is a Bun workspace at source/; root scripts fan out to packages/*.
-# `dev*` and `ports` delegate to source/Makefile (the portless dev stack).
+# `source/` is the product — whatever you wire in. The orchestrator stays
+# toolchain-agnostic by delegating to make targets that source/ defines
+# (install / typecheck / lint / test / build / dev / fixture); source/'s own
+# Makefile maps them onto its toolchain. Reach any other product-specific target
+# directly with `make -C source <target>`.
 
 install: ## Install source/ dependencies
-	cd source && bun install
+	@$(MAKE) -C source install
 
-build typecheck lint test: ## Run the matching bun script in source/  (build|typecheck|lint|test)
-	@bun run --cwd source $@
+build typecheck lint test: ## Run the matching gate step in source/  (build|typecheck|lint|test)
+	@$(MAKE) -C source $@
 
-ci: ## typecheck + lint + test + build in source/
-	@bun run --cwd source typecheck
-	@bun run --cwd source lint
-	@bun run --cwd source test
-	@bun run --cwd source build
+ci: ## typecheck + lint + test + build in source/ (the gate)
+	@$(MAKE) -C source typecheck
+	@$(MAKE) -C source lint
+	@$(MAKE) -C source test
+	@$(MAKE) -C source build
 
-dev: ## Start web + api + microfrontends proxy on http://localhost:3024
+dev: ## Run the product's dev stack (delegates to source/)
 	@$(MAKE) -C source dev
-
-dev-web: ## Run only the web dev server (portless)
-	@$(MAKE) -C source dev-web
-
-dev-api: ## Run only the api dev server (portless)
-	@$(MAKE) -C source dev-api
-
-dev-proxy: ## Run only the microfrontends proxy
-	@$(MAKE) -C source dev-proxy
-
-ports: ## Print the portless-assigned dev ports
-	@$(MAKE) -C source ports
 
 # --- Verification fixture ---------------------------------------------------
 #

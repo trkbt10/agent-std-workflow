@@ -16,14 +16,15 @@ export const meta = {
 // `goal` is the outcome in one or two sentences.
 //
 //   Workflow({ name: 'feature-development', args: [
-//     { key: 'change-filter', area: 'packages/core, packages/web', goal: '...' },
+//     { key: 'change-filter', area: '<paths in source/ to read, e.g. domain + UI>', goal: '...' },
 //   ]})
 //
 // Discipline every spawned agent must obey (see CLAUDE.md):
-//   - Pure domain logic lives in packages/core (no runtime deps, no UI imports);
-//     consumers live in packages/web / packages/api.
+//   - Pure domain logic (no runtime deps, no UI imports) lives in source/'s
+//     domain layer; its consumers live in source/'s UI / API / other layers.
 //   - The gate is `make ci` (typecheck + lint + test + build), run BEFORE commit.
-//   - No grab-bag names (shared/common/helper/util); no barrel imports.
+//   - Follow source/'s own architecture & naming conventions (see CLAUDE.md and
+//     source/'s docs).
 //   - Real changes go through a worktree (`make wt-new b=feat/<key>`), not main.
 //   - A change is green only once it is proven AT THE CONSUMER side. See the
 //     `verify-before-land` skill. The Verify phase here enforces that.
@@ -109,12 +110,12 @@ Goal: ${f.goal}
 Read (read-only) these paths and any files they reference: ${f.area}
 
 Determine:
-1. Which pure-domain functions belong in packages/core (no UI/runtime deps).
-2. Which consumers (packages/web, packages/api) must change, and how.
+1. Which pure-domain functions belong in source/'s domain layer (no UI/runtime deps).
+2. Which consumers (the UI / API / other layers) must change, and how.
 3. The full state matrix the change must cover (every status/variant x every
    place it renders) and any state with no defined label/empty-state/fallback.
-4. Naming or layering risks (grab-bag names, barrel imports, env read outside
-   the entry point).
+4. Naming or layering risks per source/'s conventions (grab-bag names, barrel
+   imports, env read outside the entry point).
 
 Report findings, gaps (with severity), and concrete action items. For each
 action item, name the consumer that will exercise it.`,
@@ -138,12 +139,12 @@ Investigation result: ${JSON.stringify(investigations[i]?.findings ?? {}, null, 
 Action items: ${JSON.stringify(investigations[i]?.actionItems ?? [], null, 2)}
 
 Constraints:
-- Pure domain logic goes in packages/core: no UI imports, no runtime deps,
-  fully unit-testable. Ship a co-located *.spec covering edge cases and the
-  full state matrix, not only the happy path.
-- The consumer wiring (packages/web / packages/api) is part of THIS draft, not
+- Pure domain logic goes in source/'s domain layer: no UI imports, no runtime
+  deps, fully unit-testable. Ship a co-located *.spec covering edge cases and
+  the full state matrix, not only the happy path.
+- The consumer wiring (the UI / API / other layers) is part of THIS draft, not
   a later step. A domain module no consumer exercises is not done.
-- No grab-bag module names; no barrel imports; read env only at the entry point.
+- Follow source/'s naming & layering conventions; read env only at the entry point.
 
 Return the complete source for every file you create or modify (domain modules,
 their specs, and the consumer-side wiring), each under a clear path header.`,
@@ -165,11 +166,11 @@ ${FEATURES.map((f, i) => `- ${f.key}: ${f.goal}\n  draft:\n${implementations[i] 
 For each feature, verify against CLAUDE.md and the verify-before-land skill:
 - Pure-domain modules have no UI/runtime dependencies and full test coverage,
   including the state matrix (no unhandled status, no missing empty state).
-- The change is actually wired into a CONSUMER (packages/web or packages/api)
-  and would round-trip there — the published API/alias/token resolves, the real
+- The change is actually wired into a CONSUMER (a UI / API / other layer) and
+  would round-trip there — the published API/alias/token resolves, the real
   screen does not break. Set consumerProven=false for any feature whose proof
   stops at the library boundary.
-- No naming violations (shared/common/helper/util), no barrel imports.
+- No naming or layering violations per source/'s conventions.
 
 A feature with consumerProven=false is NOT verified. Report honestly.`,
   { label: 'verify:architecture', phase: 'Verify', schema: VERIFY_SCHEMA }

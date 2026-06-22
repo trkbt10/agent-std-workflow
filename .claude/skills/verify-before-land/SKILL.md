@@ -51,12 +51,12 @@ source, not a description. Template literals are reproduced with `${...}`
 placeholders intact; a conditional value carries its condition. Ugly is fine,
 accuracy matters.
 
-Extract the surfaces a never-seen user or consumer must interpret. For a
-web + api + core product, that typically means:
+Extract the surfaces a never-seen user or consumer must interpret. Depending on
+what the product exposes, that typically means some of:
 
-- **API contract** — the single source of truth for paths (e.g. `apiPaths`),
-  each endpoint's method, the request/response DTO shape. A consumer reads this;
-  it must be self-explanatory.
+- **API contract** — the single source of truth for paths (whatever the product
+  names it), each endpoint's method, the request/response DTO shape. A consumer
+  reads this; it must be self-explanatory.
 - **Routes & navigation** — route paths and their titles/labels; what each view
   is named.
 - **Actions & labels** — button / command / menu titles, their grouping, their

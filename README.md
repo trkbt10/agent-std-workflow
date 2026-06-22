@@ -1,9 +1,10 @@
 # Orchestration workspace
 
 A template workspace that separates the **product** from the **process**. The
-product is a Bun monorepo (web + api + core); this repository is the orchestrator
-that governs how changes reach it. The full methodology — layout, roles, and the
-step-by-step flow — is in [`CLAUDE.md`](CLAUDE.md).
+product is whatever you wire into `source/` (any language or stack); this
+repository is the orchestrator that governs how changes reach it. The full
+methodology — layout, roles, and the step-by-step flow — is in
+[`CLAUDE.md`](CLAUDE.md).
 
 - **`source/`** — the canonical product repository, tracked here as a **git
   submodule** so this repo records its commit. Add your product here with
@@ -48,8 +49,9 @@ make wt-remove b=feat/my-thing      # removes the worktree and deletes the branc
 make submodule-sync                 # record source's new commit in this repo
 ```
 
-Bring the whole stack up on the portless proxy with `make dev`
-(<http://localhost:3024>); check the assigned ports with `make ports`.
+Bring the product's dev stack up with `make dev` (it delegates to `source/`).
+Any product-specific target lives in `source/` — run it with
+`make -C source <target>`.
 
 ## Verifying a change
 

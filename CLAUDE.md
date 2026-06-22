@@ -33,7 +33,7 @@ the source gitlink.
 
 | Place           | Role                                                                       |
 | --------------- | -------------------------------------------------------------------------- |
-| `source/`       | The **canonical** product (Bun monorepo / web + api + core). `main` is the release-bound history. |
+| `source/`       | The **canonical** product — whatever you wire in (any stack). `main` is the release-bound history. |
 | `worktrees/`    | The **isolated working space**, one worktree per feature. Cut a branch from `source` and work there. |
 | `requirements/` | The **final contract**. Declares what the product as a whole must satisfy, one requirement per file, and tracks its status (unknown / not-started / partial / shipped). Forward-looking. |
 | `reports/`      | The **deliverables** of PoCs, measurements, and investigations (not-yet-settled inquiry). Produced inside a worktree. |
@@ -77,7 +77,7 @@ make submodule-sync
 # Helpers
 make wt-list                   # list the worktrees
 make ci                        # typecheck + lint + test + build in source
-make dev                       # bring up the whole stack on the portless proxy (:3024)
+make dev                       # bring up the product's dev stack (delegates to source/)
 make fixture                   # bootstrap a disposable verification sandbox (for verify-before-land)
 ```
 
@@ -96,7 +96,7 @@ isolated space).
 ## Where reports go, and promotion to docs
 
 Collect a PoC and its report under `reports/<reportName>/`. Name `reportName`
-after the **purpose** of the inquiry (e.g. `reports/microfrontends-proxy-validation/`).
+after the **purpose** of the inquiry (e.g. `reports/auth-token-refresh/`).
 Keep the PoC code and the findings (`README.md` etc.) in the same directory;
 build it inside a worktree and settle it here once complete.
 
@@ -108,28 +108,34 @@ the references to the current `source/` layout. Do not leave shipped features
 sitting in `reports/` forever (neglect breeds documentation drift). Keep auditing
 the `docs/` documentation against `source/` as the source of truth.
 
-## The product
+## The product (`source/`)
 
-`source/` is a Bun monorepo. For details see `source/README.md` /
-`source/AGENTS.md`. The essentials:
+`source/` is the **canonical product — whatever you wire in**. The orchestration
+method does not depend on its language, framework, or package layout; it depends
+only on a small **delegation contract**. The orchestrator drives the product
+through these `make` targets, which `source/`'s own Makefile (or an equivalent
+shim) maps onto whatever toolchain the product uses:
 
-- `packages/core` … shared contracts: domain / dto / `apiPaths` (the single
-  source of truth for the API) and a mirror of the robot-side status server
-  contract. Zero runtime dependencies.
-- `packages/api`  … the backend: Hono on Bun + Kysely + PostgreSQL +
-  better-auth. The dashboard API, an HTTP reverse proxy, and a WS gateway.
-- `packages/web`  … the frontend: React 19 + Vite SPA (PWA), driven by React
-  Router loaders, TanStack Table.
-- `make dev` brings up web/api together behind the **Vercel Microfrontends**
-  portless proxy (<http://localhost:3024>), split by path. Ports are derived
-  deterministically from `microfrontends.jsonc` (no hardcoding; check with
-  `make ports`).
-- The package manager is Bun (`packageManager: bun@1.3.11`).
-- Naming rule: grab-bag names with unclear responsibility — `shared` / `common`
-  / `helper` / `util` — are designed to be forbidden by ESLint. Name a module
-  after its responsibility.
-- "No magic" policy: read env only at the app entry point; libraries require
-  explicit arguments. Barrel imports are forbidden.
+- `install` … install the product's dependencies.
+- `typecheck` / `lint` / `test` / `build` … the four steps `make ci` runs as the
+  gate (the origin of trust). A step a product genuinely lacks may be a no-op
+  target, but the target must exist so the gate is uniform.
+- `dev` … bring up the product's dev stack.
+- `fixture` … rebuild the deterministic verification sandbox (see below).
+
+Everything else that is product-specific — the language, the package structure,
+the framework, the architecture and naming conventions — lives in `source/` and
+is documented in `source/README.md` / `source/AGENTS.md`, **not here**. Read
+those to learn the actual shape before you edit; do not assume it from this file.
+
+> The seed this template was extracted from happened to be a Bun monorepo
+> (`packages/core` domain contracts + `packages/api` backend + `packages/web`
+> frontend, behind a portless microfrontends proxy), and it enforced conventions
+> like responsibility-named modules (no `shared` / `common` / `helper` / `util`),
+> no barrel imports, and reading env only at the entry point. That is only *one
+> example* of a `source/` — nothing in this orchestrator assumes it. Your
+> `source/` declares its own stack and conventions; do not carry the seed's into
+> a different product.
 
 ## Skills (this procedure is captured as skills)
 
@@ -203,7 +209,7 @@ indexion agent orient \
 `make fixture` bootstraps a **disposable, deterministic verification sandbox** so
 the visual layer of `verify-before-land` has a real, running product to look at.
 The orchestrator owns the *entry point*; the product owns the *implementation*
-(`scripts/fixture.sh` delegates into `source`). A fixture must be deterministic
+(`scripts/fixture.sh` delegates to source/'s `fixture` target). A fixture must be deterministic
 (same data every run), disposable (rebuilt from scratch, never hand-edited), and
 populate the exact states the verification needs. See `scripts/fixture.sh`.
 
@@ -229,7 +235,8 @@ populate the exact states the verification needs. See `scripts/fixture.sh`.
   unfinished.** The unit of this PoC *includes* that "separate PoC." Even if the
   library alone is green, the correctness of the library is not proven until it
   passes where it is **actually consumed and runs** at the consumer side
-  (dashboard / status_server_webui etc.) — the published API, the alias / token
+  (the screens, endpoints, or other packages that import it) — the published
+  API, the alias / token
   resolution, layout breakage on the real screen can each go red only at the
   consumer. Writing "honestly, next time as a separate PoC" and stopping merely
   ships the problem into the future and violates `fix-as-poc`'s "solve correctly"
