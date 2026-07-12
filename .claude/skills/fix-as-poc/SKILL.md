@@ -53,8 +53,10 @@ this happens:
   `reports/<other-purpose>/README.md`.
 - **Land the sibling fix first**, in its own worktree. Then `git rebase`
   the original worktree onto the new canonical tip and continue.
-- The original report's `## 5. Result` records the discovery and the link
-  to the sibling, so the chain is auditable.
+- The original report's `## 5. Result` records the discovery and repeats the
+  facts and evidence needed to explain the dependency. Do not link to the
+  sibling report; each report must satisfy the zero-knowledge evidence rule in
+  `CLAUDE.md` on its own.
 
 This rule preserves "1 PoC = 1 purpose" and keeps each commit's blast
 radius readable.

@@ -108,6 +108,55 @@ the references to the current `source/` layout. Do not leave shipped features
 sitting in `reports/` forever (neglect breeds documentation drift). Keep auditing
 the `docs/` documentation against `source/` as the source of truth.
 
+### Zero-knowledge evidence rule for reports and docs
+
+Every `reports/<purpose>/README.md` and `docs/<feature>/README.md` is evaluated
+as a sealed evidence packet. The evaluator receives that one README only: no
+repository checkout, other report, wiki, issue, pull request, or external site.
+The text passes only if a reader new to the project can determine from that
+packet what was investigated or shipped, which hardware and software were
+involved, how the evidence was obtained, and what the result was.
+
+This is a functional acceptance criterion, not a formatting preference:
+
+- Define every proper noun and project-local term in one sentence at first use.
+  This includes hardware models, chip code names, packages, branches, custom
+  directories, scripts, sources of truth (SoTs), roles, and slots. Never assume
+  that another README supplied the definition.
+- Put the evidence for each material claim in the README. Include the relevant
+  source or comment verbatim in a fenced block and identify its `path:line`.
+  Saying that a comment or implementation exists is not evidence.
+- Include reproduction commands and the actual captured output verbatim,
+  including the prompt or invocation context, timestamp, and exit status. The
+  reader must be able to evaluate the result without rerunning the experiment.
+- Name every referent explicitly. Do not use phrases such as "the script above,"
+  "the earlier item," or "this" when the noun can be stated.
+- State only the current, evidence-backed account. Rewrite mistakes out of the
+  document; do not preserve drafting history, correction narratives, PR status,
+  handoff notes, or references to earlier versions of the prose.
+
+Do not place cross-document links in these READMEs. This prohibition covers
+other reports, docs, wikis, issues, pull requests, and external URLs, including
+"Related" sections. If an outside fact is needed, reproduce the fact and its
+evidence in the README. The only permitted pointers are files that are artifacts
+of the same `reports/<purpose>/` directory (for example, a `poc/` script), and a
+source `path:line` cited after the relevant lines have already been reproduced
+verbatim in the README.
+
+Do not write a quality claim that the README is "self-contained,"
+"zero-knowledge readable," "independent," understandable without other
+documents, or equivalent wording. The same ban applies to the related pull
+request text, commit message, and handoff. Such a claim substitutes assertion
+for missing evidence. If any such claim is written, discard that report work
+unit and rewrite it from a fresh branch or a fresh draft; merely deleting the
+claim is not remediation.
+
+The completion test is literal: give only the README text to a reader with no
+project context and ask what was examined, on which hardware, by which method,
+and with what result. Any answer that requires another file means the README is
+unfinished; inline the missing definition and evidence instead of adding a
+link.
+
 ## The product (`source/`)
 
 `source/` is the **canonical product — whatever you wire in**. The orchestration
@@ -233,7 +282,8 @@ populate the exact states the verification needs. See `scripts/fixture.sh`.
   truly self-evident one-line typo is excepted, as stated in the skill).
 - **1 worktree = 1 purpose.** If another pre-existing problem surfaces during the
   gate, do not widen the task — split it into a separate worktree + separate
-  report. Chain them by cross-referencing the reports.
+  report. Each report must repeat every fact and item of evidence it needs; do
+  not cross-link the reports.
 - **The moment you write "I'll proceed in a separate PoC" or "next action," it is
   unfinished.** The unit of this PoC *includes* that "separate PoC." Even if the
   library alone is green, the correctness of the library is not proven until it

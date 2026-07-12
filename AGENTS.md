@@ -16,7 +16,8 @@ For every non-trivial change to `source/`:
 4. For fixes, start with the `fix-as-poc` procedure and create the problem
    ticket under `reports/<purpose>/README.md` before editing product code.
 5. Record the purpose, evidence, acceptance criteria, and result under
-   `reports/<purpose>/README.md`.
+   `reports/<purpose>/README.md`. Apply the zero-knowledge evidence rule in
+   `CLAUDE.md` to every report and promoted document.
 6. Run the full gate and consumer-side verification before landing through
    `make wt-land`.
 7. Run `make submodule-sync` after landing so the orchestrator records the new
