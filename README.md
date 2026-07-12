@@ -22,11 +22,13 @@ methodology — layout, roles, and the step-by-step flow — is in
   verification fixture.
 
 The **`Makefile`** is the front door for everything below; run `make` to list
-targets. The workflow is also encoded as Claude Code skills under
+targets. The workflow is encoded once as skills under
 [`.claude/skills/`](.claude/skills) (`orient-before-edit`, `isolate-and-integrate`,
-`fix-as-poc`, `capture-report`, `requirement-status`, `verify-before-land`) and as
-reusable multi-agent scripts under [`.claude/workflows/`](.claude/workflows), so an
-agent follows the process automatically.
+`fix-as-poc`, `capture-report`, `requirement-status`, `verify-before-land`) and
+exposed to Codex through [`.agents/skills/`](.agents/skills). Claude starts from
+`CLAUDE.md`; Codex starts from [`AGENTS.md`](AGENTS.md), which points back to the
+same canonical policy. Reusable orchestration blueprints live under
+[`.claude/workflows/`](.claude/workflows).
 
 ## First-time setup
 

@@ -15,3 +15,9 @@ node_modules/
 !.claude/workflows/
 !.claude/workflows/**
 !CLAUDE.md
+
+# Expose the same canonical skills to Codex without duplicating their bodies.
+!.agents/
+!.agents/skills/
+!.agents/skills/**
+!AGENTS.md

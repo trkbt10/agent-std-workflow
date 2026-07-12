@@ -139,8 +139,11 @@ those to learn the actual shape before you edit; do not assume it from this file
 
 ## Skills (this procedure is captured as skills)
 
-The workflow is hardened into skills under `.claude/skills/`. Claude Code
-references them automatically.
+The workflow is hardened into canonical skills under `.claude/skills/`. Claude
+Code references them there; Codex discovers the same bodies through the
+symlinks under `.agents/skills/`. `AGENTS.md` is Codex's repository entry point
+and delegates the canonical policy back to this file, so the two agents follow
+one process rather than two copies of it.
 
 - `orient-before-edit` … before a non-trivial change to `source/`, learn the
   owner / the files to read first / the locations not to edit, then apply the
