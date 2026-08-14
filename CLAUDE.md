@@ -217,6 +217,11 @@ one process rather than two copies of it.
   deterministically from source, hand it to blind multi-persona agents, judge
   against pre-written ground truth, and block on FAIL. This is the procedure
   behind the iron rule "verified at the consumer side" below.
+- `orchestrate` … at task start, keep the main context acting strictly as an
+  orchestrator: delegate the actual work to subagents / workflows, assign the
+  model and effort per subtask by difficulty (avoid Fable; prefer Opus /
+  Sonnet), and run red→green plus the full gate **once per request**, not per
+  stage.
 
 (A skill body describes only the general *operation*; repo-specific commands and
 paths like the ones above live here in CLAUDE.md.)
@@ -297,3 +302,19 @@ populate the exact states the verification needs. See `scripts/fixture.sh`.
   boundary**. The PoC is green only once consumer-side integration passes; report
   it as red until then. (`verify-before-land` is the procedure that makes this
   concrete.)
+- **Stability is not correctness (lesson of a 2026-08-14 cognitive incident —
+  a failure of the agent's judgment, not of the tooling).** Never let "the
+  output is identical before and after a state transition" be the sole
+  evidence of green in a verification. A screen that is permanently broken but
+  stable passes exactly that check (in the incident, an implementation shipped
+  a panel's table collapsed to vertical centering while its rect-equality
+  tests stayed green). Judge the green of a layout or contract change against
+  a reference anatomy — the deliverable consuming the source of truth the same
+  way a known-good consumer does — never against mere invariance.
+- **Do not reinterpret the requester's verification means or unit of work on
+  your own (lesson of the same incident).** Never distort a request by
+  substituting or adding steps it did not ask for (e.g. capturing screenshots
+  nobody requested) in place of the unit the requester named (e.g. "take a
+  full inventory, then handle it thoroughly"). If you judge that a step must
+  be added, first articulate which words of the request that step answers to —
+  before performing it.
