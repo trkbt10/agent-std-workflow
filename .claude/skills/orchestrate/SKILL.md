@@ -10,6 +10,21 @@ The main context (you) sticks to directing, verifying, and integrating; the
 actual work is delegated to subagents (the Agent tool) or workflows (the
 Workflow tool).
 
+## Execution-backend modes (this skill and its variants)
+
+This skill is the **Claude mode**: the executors are Claude subagents
+(Opus / Sonnet). Two sibling variants swap or mix the executor pool while
+keeping the same orchestration discipline:
+
+- `orchestrate-codex` — **Codex mode**: Codex (GPT-5.6 via the `codex` CLI)
+  executes every file edit; luna at max effort by default, sol only for
+  pinned logic-dense kernels, terra not used.
+- `orchestrate-mixed` — **Mixed mode**: route each task by shape to either
+  pool, spending the two budgets deliberately (the pools are mixed; the
+  orchestration method stays one).
+
+Pick the mode the user names; when unstated, default to this Claude mode.
+
 ## What the orchestrator does itself / what it delegates
 
 **Do yourself (do not delegate):**
@@ -40,16 +55,36 @@ Workflow tool).
 ## Assigning model and effort (decide by difficulty)
 
 For each subagent, estimate that task's difficulty first, then state `model`
-(and, for Workflow, `effort`) explicitly. **Do not leave it to default
-inheritance.**
+(and, where possible, `effort`) explicitly. **Do not leave it to default
+inheritance.** The paths differ by dispatch mechanism:
+
+- **Agent tool**: `model` is a per-call parameter; **effort is not** — it
+  cascades from the session unless an agent definition pins it.
+- **Agent definition** (`.claude/agents/*.md`): frontmatter `model:` +
+  `effort:` pin both for a reusable agent type — the way to package a
+  recurring model × effort combination so the Agent tool can dispatch it.
+  Definitions are read at session start; one created mid-session is available
+  from the next session.
+- **Workflow `agent()`**: `opts.model` and `opts.effort` apply per call.
 
 | Difficulty | Examples | model | effort |
 | --- | --- | --- | --- |
 | Mechanical / routine | grep-like exploration, listing, applying renames, routine file reads | **Sonnet** | low–medium |
 | Standard implementation | implementation / fixes / test additions with a clear spec, ordinary investigation | **Sonnet** | medium–high |
-| Hard implementation / design | implementation involving design judgment, debugging with unknown cause, cross-cutting refactors | **Opus** | high |
-| Hardest judgment calls | design arbitration with heavy ambiguity, the final judge of adversarial verification | **Opus** (high–xhigh); Fable only when you judge even that falls short | — |
+| Hard implementation / design | implementation involving design judgment, debugging with unknown cause, cross-cutting refactors | **Opus** | medium + a deliberation instruction (see the Opus 5 quirk below) |
+| Hardest judgment calls | design arbitration with heavy ambiguity, the final judge of adversarial verification | **Opus** (medium + a deliberation instruction); Fable only when you judge even that falls short | — |
 
+- **Opus 5 quirk: cap the effort at medium and buy depth with the prompt.**
+  Opus 5 at high effort and above tends to overthink to an extreme, and the
+  spiraling analysis degrades the result. Empirically, `effort: medium` plus
+  an explicit instruction in the brief to deliberate (e.g. "take your time
+  and reason this through carefully before answering" / 「熟考して」) beats
+  raising the effort tier. Do not dispatch Opus at high/xhigh by default —
+  reach for that only when a medium+deliberation run has concretely shown
+  it thought too little, not too much. Since the Agent tool cannot set effort
+  per call, package this combination as an agent definition (`model: opus`,
+  `effort: medium`, deliberation instruction in the body) and dispatch that
+  agent type.
 - **Avoid Fable as much as possible** (for cost and speed). The orchestrator
   itself is Fable, so the final judgment can usually be made at your own desk.
   Assigning Fable to a subagent is the exception, reserved for when the

@@ -221,7 +221,23 @@ one process rather than two copies of it.
   orchestrator: delegate the actual work to subagents / workflows, assign the
   model and effort per subtask by difficulty (avoid Fable; prefer Opus /
   Sonnet), and run red→green plus the full gate **once per request**, not per
-  stage.
+  stage. Opus 5 overthinks at high effort and above: dispatch judgment-heavy
+  work at **medium effort with a deliberation instruction** instead — packaged
+  as the `deliberate-opus` agent definition under `.claude/agents/`. This is
+  the **Claude mode** of a three-mode family (see the two variants below);
+  pick the mode the user names, defaulting to Claude mode.
+- `orchestrate-codex` … the **Codex mode** variant: the main context plans and
+  verifies while Codex (GPT-5.6 via the `codex` CLI; requires codex-cli
+  >= 0.144, authed — check `codex login status`) owns every file edit under an
+  objective per-task gate, dispatched through that skill's
+  `scripts/codex-run.sh`. Routing: luna at `max` effort is the default for
+  everything; sol only for tightly pinned logic-dense kernels (narrow view,
+  overengineering tendency — forbid extras in the spec); terra is not chosen.
+- `orchestrate-mixed` … the **Mixed mode** variant: route each task by shape
+  to Claude subagents (Opus / Sonnet) or Codex executors (luna-max / sol),
+  spending the two budgets deliberately; the orchestrator still owns plan,
+  verification, integration, and the single per-request full gate. (Named
+  *mixed* — the executor pools are mixed, not the method.)
 
 (A skill body describes only the general *operation*; repo-specific commands and
 paths like the ones above live here in CLAUDE.md.)
